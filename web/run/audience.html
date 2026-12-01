@@ -14,6 +14,7 @@ header{text-align:center;padding:14px 0 8px}header img{max-height:84px;max-width
 textarea,input[type=text]{width:100%;border:1px solid color-mix(in srgb,var(--ink,#14211E) 25%,transparent);border-radius:12px;padding:11px 13px;background:color-mix(in srgb,var(--bg,#fff) 86%,#fff);color:var(--ink,#14211E);font:400 16px/1.7 Plex;outline:none;margin-top:10px}
 #send{width:100%;margin-top:12px;border:0;border-radius:14px;padding:14px;font:900 18px Kufi;color:var(--bg,#fff);background:var(--accent,#0F5A4E);cursor:pointer}#send:disabled{opacity:.5}#qMsg{margin-top:10px;font-weight:600;min-height:1.6em}
 #wait{text-align:center;color:color-mix(in srgb,var(--ink,#14211E) 65%,transparent);padding:6px 0}
+@media(max-width:900px){/* phone: safe areas, dvh, big touch targets */body{min-height:100dvh;-webkit-text-size-adjust:100%;overflow-x:clip}main{padding:calc(20px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left))}button{min-height:48px;touch-action:manipulation}#send{width:100%;min-height:52px}textarea,input{font-size:16px!important}*{-webkit-tap-highlight-color:rgba(166,122,50,.12)}}
 </style></head><body><main>
 <header><img id="lg" alt="" style="display:none"><h1 id="nm"></h1></header>
 <div class="card" id="nowC" style="display:none"><div class="k">الآن</div><div id="nowT"></div><div id="nowW"></div></div>

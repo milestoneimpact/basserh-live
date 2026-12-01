@@ -19,6 +19,8 @@ body{background:var(--paper);color:var(--ink)}header h1{color:var(--deep)}header
 .note{display:flex;gap:10px;align-items:center;margin:14px 22px 0;padding:10px 16px;border-radius:12px;background:#F1F0EC;border:1px solid var(--line);color:#3A4245;font:400 14px Plex}.note i{width:10px;height:10px;border-radius:50%;background:#9AA0A3;flex:none}.note b{font-weight:700}
 .when{margin:6px 2px 0;font:400 12.5px Plex;color:var(--mute);line-height:1.6}
 @media(max-width:600px){header{flex-wrap:wrap;padding:10px 14px}header span[style]{display:none}.b{min-height:44px;display:inline-flex;align-items:center}#wall{grid-template-columns:1fr;padding:12px 14px}#con{height:900px}.note{margin:12px 14px 0}}
+/* phone only: safe areas, readable note, full width action */
+@media(max-width:600px){header{padding:calc(10px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) 10px calc(14px + env(safe-area-inset-left))}header .b{flex:1 1 100%;justify-content:center;min-height:48px}.note{font-size:15px;line-height:1.7}figcaption{font-size:15px}#wall{padding-bottom:calc(24px + env(safe-area-inset-bottom))}#con{height:min(900px,85dvh)}}
 </style></head><body>
 <header><div class="wm" style="font-size:19px">بصيرة<i></i></div><h1>بروفة اللقاء</h1><span>تعمل على المسودة في غرفة مستقلة، ولا يراها أحد خارج الفريق</span><span style="flex:1"></span><a class="b" id="full" target="_blank">الشاشة الكبرى في نافذة كاملة</a></header>
 <p class="note" role="status"><i aria-hidden="true"></i><span><b>الشاشات الخارجية غير موصولة، وهذا طبيعي في البروفة.</b> الشاشات في هذه الصفحة تعمل على المسودة، ولوحة التشغيل تحرّكها كما تحرّك القاعة يوم اللقاء.</span></p>

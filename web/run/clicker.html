@@ -16,6 +16,10 @@ body{background:var(--paper);color:var(--ink)}h1{color:#8E6626}h1 span{color:var
 #now p{font-size:19px;line-height:1.8}#strip img{height:60px}
 @media(orientation:landscape){#top{grid-column:1/-1}.nav button{min-height:0}}
 @media(prefers-reduced-motion:reduce){#strip{scroll-behavior:auto}}
+/* the speaker's phone (phone only): safe areas, dvh so the iOS toolbar never jumps, no zoom or selection on fast taps, the buttons under the thumb */
+@media(max-width:900px){html,body{height:100dvh}body{padding:calc(14px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));gap:14px}#top small{font-size:14.5px}h1{font-size:26px}
+  #now p{font-size:19px;color:var(--mute);display:grid;justify-items:center;gap:18px}#now p:before{content:'';width:72px;height:72px;background:url(../brand/mark.png) center/contain no-repeat;opacity:.55}#strip img{height:64px;border-radius:8px}}
+@media(hover:none){.nav button,#strip img{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}.nav button:active{transform:scale(.98)}}
 </style></head><body>
 <div id="top"><small>الفقرة الآن</small><h1><b id="t"></b><span id="n"></span></h1></div><div id="net" role="status" aria-live="assertive" aria-atomic="true">انقطع اتصال هذا الجوال، نعيد المحاولة. الأزرار متوقفة حتى يعود الاتصال، فلا يصل ضغط متأخر.</div><div id="back" class="sr" role="status" aria-live="polite"></div><div id="now" aria-live="polite"><p style="white-space:normal;max-width:100%;overflow-wrap:anywhere">تظهر الشرائح هنا حين تصل الفقرة إلى عرض.</p></div><div id="strip"></div>
 <div class="nav"><button id="bk" aria-label="الشريحة السابقة">السابقة</button><button id="fw" aria-label="الشريحة التالية">التالية</button></div>

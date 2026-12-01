@@ -60,6 +60,7 @@ body{background:var(--bg,#F6F1E6);color:var(--ink,#14211E);font-family:var(--ft,
 .aev{font:600 clamp(16px,1.5vw,24px) var(--ft);color:var(--ink);opacity:.7;margin-top:2vh;letter-spacing:.02em}#att h1{animation:rise 1.2s ease both}#att:not(.off) .tap{animation:beat 2.2s ease-in-out infinite,rise 1.2s ease .3s both}@keyframes rise{from{opacity:0;transform:translateY(14px)}}
 @media (prefers-reduced-motion:reduce){#att *,#att .aglow{animation:none!important}}
 @media (max-width:900px){#bar{grid-template-columns:84px 1fr auto 84px;gap:10px;padding:0 10px}.ar{width:78px}.tb{padding:0 14px;font-size:16px}.tb span{display:none}.mid img{display:none}}
+@media(max-width:900px){/* phone: safe areas, no toolbar jump */body{min-height:100dvh;overflow-x:clip}#sq{font-size:16px}button{touch-action:manipulation}}
 </style></head><body>
 <div id="room"><div id="load">يفتح الملف…</div></div>
 <div id="th"><div id="thl"></div></div>

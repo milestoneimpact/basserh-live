@@ -8,7 +8,9 @@ img{max-width:60vw;max-height:40vh}#btn{display:none;width:min(52vw,52vh);aspect
 #sw i{position:absolute;top:6px;bottom:6px;right:6px;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 40% 35%,var(--gold),color-mix(in srgb,var(--gold) 55%,#000));box-shadow:0 10px 30px rgba(0,0,0,.4);display:grid;place-items:center;color:#fff;font:900 clamp(20px,3vw,34px) Kufi;font-style:normal}
 body.arm #hint{font-size:clamp(19px,3vw,32px);color:#F3E2B8}#say{font:400 clamp(16px,2.4vw,24px) Plex;color:color-mix(in srgb,var(--ink) 65%,transparent);margin-top:22px;min-height:1.6em}body.arm #say{display:none}
 #sw{height:min(22vh,150px)!important;width:min(88vw,720px)!important}#sw b{padding-inline-end:calc(min(22vh,150px) + 6px);font-size:clamp(20px,4.2vw,34px)!important}#sw i{font-size:clamp(30px,5vw,46px)!important}
-body.arm.g-swipe #btn{display:none}body.arm.g-swipe #sw{display:block}</style></head><body>
+body.arm.g-swipe #btn{display:none}body.arm.g-swipe #sw{display:block}
+/* on a phone (phone only): dvh so the toolbar never jumps, safe areas, the button sized to the width */
+@media(max-width:900px){html,body{height:100dvh}body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}#btn{width:min(72vw,52dvh)}img{max-width:64vw;max-height:34dvh}p{font-size:18px}#say{font-size:17px;padding:0 20px}}</style></head><body>
 <div id="idle"><img id="lg"><p id="nm"></p><div id="say"></div></div><div><button id="btn">تدشين</button><div id="sw"><b>اسحب للتدشين</b><i>‹</i></div><p id="hint" style="display:none">اضغط مطوّلاً ثانيتين</p></div>
 <script type="module">
 import { connect, paint, $, handsOf, gestureOf } from './run.js'; const link = await connect(), need = handsOf(link.doc), G = gestureOf(link.doc); document.body.classList.add('g-' + G); let t0 = 0, raf, H = null, holding = false, sent = 0;
