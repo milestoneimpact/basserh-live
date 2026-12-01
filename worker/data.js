@@ -14,6 +14,10 @@ export const audit = (env, org, ev, user, action, detail = '') => tdb(env, org).
 // the open connections of an organisation's events are closed: each comes back by its own right, and whoever lost it does not
 export async function kickOrg(env, orgId) { try { const { results } = await tdb(env, orgId).prepare("SELECT id FROM events WHERE status != 'archived' ORDER BY updated_at DESC LIMIT 12").all(); await Promise.all(results.flatMap(e => [':live', ':draft'].map(k => env.ROOM.get(env.ROOM.idFromName(e.id + k)).fetch(new Request('https://room/kick', { method: 'POST' })).catch(() => {})))); } catch {} }
 // an organisation that exists (asked of the control database once, then remembered): no database is ever opened for a made up id
+// the halls of an organisation running now (screens on or connected), with their names: a restore waits for them, the off switch names them
+export async function hallsNow(env, orgId) { const { results } = await tdb(env, orgId).prepare("SELECT id, name FROM events WHERE published_version IS NOT NULL AND status != 'archived' ORDER BY updated_at DESC LIMIT 8").all();
+  const rooms = await Promise.all(results.map(e => env.ROOM.get(env.ROOM.idFromName(e.id + ':live')).fetch(new Request('https://room/peers')).then(r => r.json()).catch(() => null)));
+  return results.map((e, i) => ({ name: e.name, live: !!(rooms[i] && rooms[i].live), screens: (rooms[i] && rooms[i].screens) || 0 })).filter(r => r.live || r.screens); }
 export const PUB = new Map();   // the audience's answer, kept three seconds for each event
 export const ORGS = new Map(); export async function orgExists(env, id) { const t = ORGS.get(id); if (t && Date.now() - t < 6e4) return true; const o = await env.DB.prepare("SELECT 1 AS x FROM orgs WHERE id = ? AND plan != 'off'").bind(id).first(); if (o) ORGS.set(id, Date.now()); return !!o; }
 export const padd = (env, action, detail = '') => env.DB.prepare('INSERT INTO platform_audit (action, detail, at) VALUES (?,?,?)').bind(action, String(detail).slice(0, 300), now()).run().catch(() => {});   // the platform owner's own record

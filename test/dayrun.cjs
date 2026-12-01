@@ -27,7 +27,7 @@ const tidy = async () => { for (const o of MADE.splice(0)) await adm('DELETE', {
   ok(/متصلة (2|٢) من (2|٢)/.test(await bd.textContent('#cnt')) && /جاهزة/.test(await bd.textContent('#spr')), 'morning: both stations connected and the spare ready');
   const log = await A.api(`/api/run/${A.ev}/pairs`, null, 'GET'); ok(log.pairs.length === 3, 'the pairing log lists the three screens');
   // visitors: a touch on each station, then rest; the visits reach the server
-  const visit = async (s, sid) => { await s.mouse.click(400, 300); await wait(700); await s.mouse.click(400, 300); await wait(900); await bd.click(`.card[data-s="${sid}"] [data-h]`); await wait(2500); };   /* the board sends the screen back to rest, which ends the visit */
+  const visit = async (s, sid) => { await s.mouse.click(400, 300); await wait(700); await s.mouse.click(400, 300); await wait(900); await bd.evaluate(() => { window.__now = window.__now || Date.now; Date.now = () => window.__now() + 65000; }); await bd.waitForSelector(`.card[data-s="${sid}"] [data-h]:not([hidden])`, { timeout: 8000 }); await bd.click(`.card[data-s="${sid}"] [data-h]`); await bd.click('.qd .b.on'); await bd.evaluate(() => { Date.now = window.__now; }); await wait(2500); };   /* the board sends the screen back to rest, which ends the visit */
   for (const [s, sid] of [[s1, 's1'], [s2, 's2'], [s1, 's1']]) await visit(s, sid);
   // under repair: s2 shows the calm page; a touch there is not a visit; ended
   await bd.click('.card[data-s="s2"] [data-m]'); await until(s2, () => document.querySelector('#mnt').classList.contains('on'));

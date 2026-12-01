@@ -68,6 +68,9 @@ video,.sl{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;ba
 #black{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .8s;z-index:9}#black.on{opacity:1}
 /* the operator has not turned the screens on: nothing of the event is drawn at all */
 body.dark #st{visibility:hidden}
+/* before the event begins: the organisation's logo and one quiet line, nothing technical (the operator has not started yet) */
+#wait{position:fixed;inset:0;z-index:5;display:none;place-items:center;text-align:center;background:var(--bg,#F6F1E6);color:var(--ink,#14211E);padding:24px}body.dark.wait #wait{display:grid}
+#wait img{max-height:34vh;max-width:min(60vw,760px);object-fit:contain}#wait img[src=""]{display:none}#wait b{display:block;font:700 clamp(22px,3.4vmin,52px)/1.5 var(--ft,Kufi);color:var(--accent,#0F5A4E);margin-top:5vh}#wait i{display:block;width:min(220px,40vw);height:2px;margin:3vh auto 0;background:linear-gradient(90deg,transparent,var(--gold,#C2A063),transparent)}
 #ident{position:fixed;inset:0;z-index:15;display:none;place-items:center;background:#0E1114;color:#F6F2E8;text-align:center;font-family:Kufi}#ident.on{display:grid}#ident small{display:block;font:600 3.2vmin Plex;color:#B88A3D;letter-spacing:.1em}#ident b{display:block;font:900 11vmin/1.3 Kufi;color:#E8D9BD;margin:1vmin 0}#ident span{font:400 3.4vmin Plex;color:#A9B2B4;direction:ltr;display:inline-block}
 #go{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:rgba(14,17,20,.94);color:#F6F1E6;font:700 30px Kufi;cursor:pointer;text-align:center;padding:20px}
 #qr canvas{width:min(600px,calc(var(--H)*.52),calc(var(--W)*.62));height:auto;aspect-ratio:1;background:#fff;padding:22px;border-radius:24px}#qr .sub{font-size:calc(50px*var(--k))}
@@ -86,6 +89,7 @@ body.dark #st{visibility:hidden}
   <section class="sc" id="ask"><div><div class="hon" style="margin:0 0 26px">سؤال من الحضور</div><div class="big"></div><div class="rule"></div><div class="sub"></div></div></section>
   <section class="sc" id="qr"><div><canvas width="600" height="600"></canvas><div class="sub" style="color:var(--accent);font-weight:700"></div></div></section>
   <div id="black"></div></div>
+<div id="wait"><div><img alt="" src=""><b>بانتظار بدء اللقاء</b><i></i></div></div>
 <div id="ident"><div><small></small><b></b><span></span></div></div>
 <div id="go"><div>اضغط مرة واحدة ليبدأ العرض بملء الشاشة وبالصوت<small style="display:block;font:400 18px Plex;opacity:.7;margin-top:10px">أو اضغط أي مفتاح</small></div></div>
 <script src="../vendor/qrcode.js"></script>
@@ -142,6 +146,7 @@ function apply(s, info) {
   // off: a black screen, whoever opens it and whatever the cue. The device still keeps its files and reports, so the hall is ready
   const out = !s.live || (s.dim || []).includes(kind);   // off for everyone, or this kind of screen put out by the operator
   if (prev && prev.cue !== s.cue) fault = '';
+  { const w = out && !s.beganAt && !(s.dim || []).includes(kind); document.body.classList.toggle('wait', w); if (w) { const I = paint(link, s), im = $('#wait img'); if (I.logo && !im.dataset.u) { im.dataset.u = I.logo; store.url(I.logo).then(u => { im.src = u; }).catch(() => { im.src = I.logo; }); } } }
   document.body.classList.toggle('dark', out); if (out) { if (!v.paused) v.pause(); v.muted = true; cur = null; prev = null; if (info && info.online && !wasOn) tellRep(); wasOn = !!(info && info.online); return; } if (!MUTE && !document.querySelector('#go')) v.muted = false;
   { const c0 = cueOf(D, s.cue); document.body.className = document.body.className.replace(/\btr-\w+/g, '').trim() + ' tr-' + (c0.fx || D.transition || 'fade');
     if (prev && prev.cue !== s.cue && c0.type !== 'launch') sfx(c0.type === 'speaker' ? 'card' : c0.type === 'arm' ? 'arm' : 'cue', c0); else if (prev && prev.cue === s.cue && prev.slide !== s.slide && s.slide > 0) sfx(prev.slide === 0 ? 'cue' : 'slide', c0); prev = { cue: s.cue, slide: s.slide }; }

@@ -23,14 +23,14 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   // the studio: a stations event; the book, three pictures dropped together, a film, through the files tab
   await p.click('#new'); await p.click('[data-tpl="stations"]'); await p.click('#dlgOk'); await p.click('[data-tpl="blank"]'); await p.fill('#dlgIn', 'معرض الإضافات'); await p.fill('#nSt', '3'); await p.click('#dlgOk'); await p.waitForFunction(() => document.querySelectorAll('[data-del]').length === 3);
   await p.click('[data-t="media"]'); await p.setInputFiles('#lib input[type=file]', [OUT + 'book.pdf', OUT + 'p1.jpg', OUT + 'p2.jpg', OUT + 'p3.jpg', OUT + 'film.mp4']); await p.waitForFunction(() => document.querySelectorAll('#lib .lc').length === 3, null, { timeout: 90000 });
-  const fl = await p.$$eval('#lib .lc .mt', l => l.map(e => e.textContent)); ok(fl.some(t => /معرض صور · 3 صورة/.test(t)) && fl.some(t => /فيلم/.test(t)) && fl.some(t => /كتاب · 5 صفحة/.test(t)), 'three pictures dropped together became one gallery; the film and the book beside it: ' + fl.join(' | '));
+  const fl = await p.$$eval('#lib .lc .mt', l => l.map(e => e.textContent)); ok(fl.some(t => /ألبوم صور · 3 صورة/.test(t)) && fl.some(t => /فيلم/.test(t)) && fl.some(t => /كتاب · 5 صفحة/.test(t)), 'three pictures dropped together became one gallery; the film and the book beside it: ' + fl.join(' | '));
   await p.click('[data-t="stations"]');
-  await pickFile(p, '[data-pick="media"][data-st="s1"]', /كتاب/); await pickFile(p, '[data-pick="media"][data-st="s2"]', /معرض/); await pickFile(p, '[data-pick="media"][data-st="s3"]', /فيلم/);
-  await pickFile(p, '[data-pick="attract"][data-st="s1"]', /معرض/);
+  await pickFile(p, '[data-pick="media"][data-st="s1"]', /كتاب/); await pickFile(p, '[data-pick="media"][data-st="s2"]', /ألبوم/); await pickFile(p, '[data-pick="media"][data-st="s3"]', /فيلم/);
+  await pickFile(p, '[data-pick="attract"][data-st="s1"]', /ألبوم/);
   // a schedule on the first station: from a time already passed today, the gallery
   await p.click('[data-scha="s1"]'); await p.waitForSelector('[data-sch="s1"][data-f="at"]');
   const tzNow = await p.evaluate(() => { const d = new Date(Date.now() - 2 * 60000); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); });
-  await p.fill('[data-sch="s1"][data-f="at"]', tzNow); await p.dispatchEvent('[data-sch="s1"][data-f="at"]', 'change'); await pickFile(p, '[data-pick="sch"][data-st="s1"]', /معرض/); await wait(1200);
+  await p.fill('[data-sch="s1"][data-f="at"]', tzNow); await p.dispatchEvent('[data-sch="s1"][data-f="at"]', 'change'); await pickFile(p, '[data-pick="sch"][data-st="s1"]', /ألبوم/); await wait(1200);
   await p.screenshot({ path: OUT + '1_studio.jpg', type: 'jpeg', quality: 75, fullPage: true });
   await p.click('#pub'); await p.waitForFunction(() => /النسخة 1/.test(document.body.textContent), null, { timeout: 15000 }); ok(true, 'published: a book, a gallery, a film, a picture show to wait on, a schedule');
   const api = (path, body, method = 'POST') => p.evaluate(async ([path, body, method]) => { const r = await fetch(path, { method, headers: { 'x-org-slug': location.pathname.slice(1), 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }); return r.json(); }, [path, body, method]);

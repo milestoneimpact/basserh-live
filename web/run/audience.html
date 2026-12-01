@@ -25,7 +25,7 @@ textarea,input[type=text]{width:100%;border:1px solid color-mix(in srgb,var(--in
 const $ = s => document.querySelector(s), esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const Q = new URLSearchParams(location.search), E = Q.get('e'), DR = Q.has('draft') ? '?draft' : ''; let last = '';
 async function pull() { let r, d; try { r = await fetch(`/api/run/${E}/pub${DR}`); d = await r.json(); } catch { return; }
-  if (!r.ok) { $('main').innerHTML = `<p style="text-align:center;margin-top:30vh;font:600 20px Plex;color:#888">${esc(d.error || 'تعذّر فتح الصفحة')}</p>`; return; }
+  if (!r.ok) { $('main').innerHTML = `<p style="text-align:center;margin-top:30vh;font:600 20px Plex;color:#888">${esc(d.error || 'تعذّر فتح الصفحة. تحققوا من الشبكة وأعيدوا تحميلها')}</p>`; return; }
   if (d.in) { clearTimeout(pull.rv); pull.rv = setTimeout(pull, d.in + 3300 + Math.random() * 1500); }   // the new identity appears at the reveal, with no change of cue to signal it
   const key = JSON.stringify({ ...d, in: 0 }); if (key === last) return; last = key;
   for (const [k, v] of Object.entries({ bg: d.colors.bg, ink: d.colors.ink, accent: d.colors.accent, gold: d.colors.gold, ft: d.font })) if (v) document.documentElement.style.setProperty('--' + k, v);
@@ -36,7 +36,7 @@ async function pull() { let r, d; try { r = await fetch(`/api/run/${E}/pub${DR}`
   $('#list').innerHTML = d.cues.map((c, i) => `<div class="it${d.live && at >= 0 && i < at ? ' done' : ''}${d.live && i === at ? ' now' : ''}"><i>${d.live && at >= 0 && i < at ? '✓' : i + 1}</i><span><b>${esc(c.title)}</b>${c.who ? `<small>${esc(c.who)}</small>` : ''}</span></div>`).join('') || '<p style="opacity:.6">يُعلن البرنامج قريباً.</p>';
   $('#askC').style.display = d.ask && d.live ? '' : 'none'; }
 $('#send').onclick = async () => { const t = $('#qT').value.trim(); if (t.length < 3) { $('#qMsg').style.color = '#A8402F'; $('#qMsg').textContent = 'اكتب سؤالك أولاً'; return $('#qT').focus(); } $('#send').disabled = true; const m = $('#qMsg');
-  try { const r = await fetch(`/api/run/${E}/ask${DR}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: t, name: $('#qW').value }) }), j = await r.json(); m.style.color = r.ok ? 'var(--accent,#0F5A4E)' : '#A8402F'; m.textContent = r.ok ? 'وصل سؤالك. شكراً لك.' : (j.error || 'تعذّر الإرسال'); if (r.ok) $('#qT').value = ''; }
+  try { const r = await fetch(`/api/run/${E}/ask${DR}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: t, name: $('#qW').value }) }), j = await r.json(); m.style.color = r.ok ? 'var(--accent,#0F5A4E)' : '#A8402F'; m.textContent = r.ok ? 'وصل سؤالك. شكراً لك.' : (j.error || 'لم يصل سؤالك. تحقق من الشبكة وأعد الإرسال'); if (r.ok) $('#qT').value = ''; }
   catch { m.style.color = '#A8402F'; m.textContent = 'لا اتصال. حاول مرة أخرى.'; } setTimeout(() => { $('#send').disabled = false; }, 4000); };
 // the room signals each change; the page then reads itself again after a short random wait, so three hundred phones do not ask in the same instant
 let ws, back = 1000, soon = 0; const nudge = () => { clearTimeout(soon); soon = setTimeout(async () => { const was = last; await pull(); if (last === was) soon = setTimeout(pull, 3200); }, Math.random() * 1500); };   // the answer is kept three seconds on the server: if it had not moved yet, once more after that

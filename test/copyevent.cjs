@@ -19,7 +19,7 @@ const tidy = async () => { for (const o of MADE.splice(0)) await adm('DELETE', {
   const A = await make('الأصل', 'stations'), Bo = await make('مدينة أخرى', 'stations'), C = await make('جهة لقاءات', 'ceremony');
   const files = async (X, ev) => { const d = await X.api('/api/events/' + ev, null, 'GET'), m = Object.values(d.doc.media)[0]; return { d, m, ok: m ? (await X.p.evaluate(async u => (await fetch(u)).status, d.base + m.src)) === 200 : false }; };
   // within the organisation, from the studio
-  await A.p.evaluate(ev => { location.hash = '#e=' + ev + '&t=stations'; location.reload(); }, A.ev); await A.p.waitForSelector('#dupE'); await A.p.click('#dupE'); await A.p.fill('#dlgIn', 'المعرض الثاني'); await A.p.click('#dlgOk');
+  await A.p.evaluate(ev => { location.hash = '#e=' + ev + '&t=stations'; location.reload(); }, A.ev); await A.p.waitForSelector('#more'); await A.p.click('#more'); await A.p.click('#dupE'); await A.p.fill('#dlgIn', 'المعرض الثاني'); await A.p.click('#dlgOk');
   await A.p.waitForFunction(() => /أُنشئت النسخة/.test(document.querySelector('#toast').textContent), null, { timeout: 20000 }).catch(() => {});
   const ev2 = (await A.api('/api/events', null, 'GET')).events.find(e => e.name === 'المعرض الثاني'); ok(!!ev2 && ev2.id !== A.ev, 'a full copy within the organisation, from the studio');
   const f2 = await files(A, ev2.id); ok(f2.ok && f2.d.doc.stations.length === 1 && f2.d.base.includes(ev2.id), 'with its stations, and its file copied under its own address');

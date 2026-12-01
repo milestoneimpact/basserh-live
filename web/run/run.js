@@ -13,11 +13,12 @@ export async function connect() {
     return { doc: d, base: cfg.base, role: 'console', draft: true, solo: true, get state() { return state; }, now: () => Date.now(), on: f => { subs.push(f); f(state, info()); }, poke: () => subs.forEach(f => f(state, info())), raw: () => {}, local: () => {}, online: true,
       send: cmd => { if (cmd.type === 'step' && sl) { state = { ...state, slide: Math.max(1, Math.min(sl.max, state.slide + (cmd.d < 0 ? -1 : 1))) }; subs.forEach(f => f(state, info())); } } }; }
   // the event document is kept on this device: a screen reloaded while the network is down still opens
-  const K = 'ev:' + e + draft; let cfg;
+  const K = 'ev:' + e + draft; let cfg, kept = false;   // kept: opened from this device's copy, the network being down
+  keepPages();
   try { const r = await fetch(`/api/run/${e}/config${draft}`); cfg = await r.json(); if (!r.ok && cfg.prep && window.prepScreen) { await window.prepScreen(cfg); await new Promise(() => {}); }   // the page waits here; it reloads itself when the day comes
-    if (!r.ok) { document.body.innerHTML = `<p style="font:600 22px sans-serif;text-align:center;margin-top:30vh;color:#888">${cfg.error || 'تعذّر فتح اللقاء'}</p>`; throw Object.assign(new Error(cfg.error), { shown: true }); } localStorage.setItem(K, JSON.stringify(cfg)); }
-  catch (x) { if (x.shown) throw x; cfg = JSON.parse(localStorage.getItem(K) || 'null'); if (!cfg) { document.body.innerHTML = '<p style="font:600 22px sans-serif;text-align:center;margin-top:30vh;color:#888">لا اتصال، ولم يُفتح هذا اللقاء على هذا الجهاز من قبل</p>'; throw x; } }
-  let state = JSON.parse(localStorage.getItem(K + ':s') || 'null'), skew = 0, peers = {}, hall = null, hands = null, online = false, ws, away = null; const subs = [], tell = () => { if (!state) return; localStorage.setItem(K + ':s', JSON.stringify(state)); subs.forEach(f => f(state, { peers, online, hall, hands })); };
+    if (!r.ok) { guide(r.status, cfg.error); throw Object.assign(new Error(cfg.error), { shown: true }); } localStorage.setItem(K, JSON.stringify(cfg)); }
+  catch (x) { if (x.shown) throw x; cfg = JSON.parse(localStorage.getItem(K) || 'null'); if (!cfg) { guide(0); throw x; } kept = true; }
+  let state = JSON.parse(localStorage.getItem(K + ':s') || 'null'), skew = 0, peers = {}, hall = null, hands = null, online = false, ws, away = null; const subs = [], tell = () => { if (kept) offMark(online); if (!state) return; localStorage.setItem(K + ':s', JSON.stringify(state)); subs.forEach(f => f(state, { peers, online, hall, hands })); };
   // a tap made in the moment before the connection opens is not lost: it waits (five seconds at most) and goes out first
   const wait = [], out = o => { const t = JSON.stringify(o); if (ws.readyState === 1) ws.send(t); else { wait.push({ t, at: Date.now() }); if (wait.length > 20) wait.shift(); } };
   let reopenT = 0; const reopen = () => { clearTimeout(reopenT); reopenT = setTimeout(open, 1500); };   // one reconnection at a time, whichever way the old one ended
@@ -43,6 +44,20 @@ export async function connect() {
     // the hall computer alone, network down: its keyboard moves the event by the same rules; the room takes the result back on return
     local: cmd => { if (online || !state) return; if (away === null) away = state.ver; const n = reduce(cfg.doc, state, cmd, Date.now() + skew, true); if (n !== state) { state = n; tell(); } } };
 }
+// a page with no event behind it: what happened and what to do, in Basserh's identity (the event's own is unknown here)
+const GUIDE = { 404: ['لم نجد هذا اللقاء', 'الرابط ناقص أو قديم، أو حُذف اللقاء.'], 401: ['هذه الشاشة تفتح من رابطها', 'لكل شاشة رابط خاص بها، ولم يصل هذا الجهاز رابط صالح.'], 409: ['اللقاء لم يُعتمد بعد', 'تفتح الشاشات بعد اعتماد اللقاء في الاستوديو.'], 410: ['اللقاء لم يُعتمد بعد', 'تفتح الشاشات بعد اعتماد اللقاء في الاستوديو.'], 403: ['هذا الرابط لا يفتح هذه الصفحة', 'الرابط صالح لشاشة أخرى من شاشات اللقاء.'], 0: ['لا اتصال بالشبكة', 'لم يُفتح هذا اللقاء على هذا الجهاز من قبل، فلا نسخة محفوظة منه.'] };
+export function guide(code, said) { const [h, p] = GUIDE[code] || ['تعذّر فتح اللقاء', said || 'حدث خطأ أثناء فتح اللقاء.'], de = document.documentElement; de.style.background = '#0B0F11'; document.body.className = ''; document.body.removeAttribute('style');
+  document.body.innerHTML = `<div class="dk" style="min-height:100vh;display:grid;place-items:center;padding:24px 16px;box-sizing:border-box;background:radial-gradient(70% 60% at 50% 35%,#16231F,#0B0F11 70%);color:#E9E2D0;font-family:Plex,sans-serif;text-align:center"><div style="max-width:620px;width:100%;background:rgba(255,255,255,.04);border:1px solid rgba(201,164,90,.35);border-radius:24px;padding:clamp(26px,5vw,44px) clamp(18px,4vw,40px)">
+    <img src="/brand/mark_light.png" alt="بصيرة" style="height:64px"><h1 style="font:900 clamp(24px,4.4vw,34px)/1.5 Kufi,sans-serif;color:#E4CC97;margin:18px 0 6px">${esc(h)}</h1><p style="font-size:clamp(16px,2.6vw,19px);line-height:1.9;color:#C9D0CE;margin:0">${esc(p)}</p>
+    <div style="margin-top:22px;padding-top:20px;border-top:1px solid rgba(201,164,90,.22);text-align:start;font-size:clamp(15px,2.4vw,17px);line-height:1.9;color:#B9C2C0"><b style="color:#E4CC97;font-family:Kufi,sans-serif">ما الخطوة؟</b>
+    <p style="margin:6px 0 0;color:#B9C2C0;font:inherit;line-height:1.9">افتحوا رابط هذه الشاشة من صفحة <b style="color:#E9E2D0">«الاعتماد والروابط»</b> في الاستوديو.</p><p style="margin:6px 0 0;color:#B9C2C0;font:inherit;line-height:1.9">وللشاشات اللمسية: افتحوا عنوان جهتكم متبوعاً بـ <bdi dir="ltr" style="color:#E9E2D0;font-weight:700">/screen</bdi>، واكتبوا الرمز الذي يظهر عليها في لوحة المحطات.</p></div>
+    <a href="/screen" style="display:inline-block;margin-top:24px;padding:13px 28px;border-radius:14px;background:#C9A45A;color:#0B0F11;font:700 17px Kufi,sans-serif;text-decoration:none">فتح صفحة رمز الربط</a></div></div>`; }
+// opened from the device's own copy: a discreet word until the room answers again (the station has its own mark, #net)
+function offMark(on) { if (document.querySelector('#net')) return; let m = document.querySelector('#kept'); if (on) { if (m) m.remove(); return; }
+  if (!m) { m = document.createElement('div'); m.id = 'kept'; m.textContent = 'الشبكة منقطعة، آخر حالة محفوظة'; m.style.cssText = 'position:fixed;bottom:12px;left:12px;z-index:99;font:600 13px Plex,sans-serif;background:rgba(14,17,20,.78);color:#E9C7A0;border-radius:999px;padding:5px 14px;opacity:.55;pointer-events:none'; document.body.appendChild(m); } }
+// every run page keeps itself on the device (sw.js): reloaded with no network, it opens from there with its last state
+function keepPages() { const sw = navigator.serviceWorker; if (!sw || window.__kept) return; window.__kept = 1;
+  sw.register('/sw.js').then(() => sw.ready).then(() => setTimeout(() => { const seen = new Set([location.href]); for (const x of performance.getEntriesByType('resource')) if (x.name.startsWith(location.origin) && !/\/(api|m)\//.test(x.name)) seen.add(x.name.split('#')[0]); for (const u of seen) fetch(u, { cache: 'no-store' }).catch(() => {}); }, 4000)).catch(() => {}); }
 // the identity of the moment as CSS variables (the one revealed by the launch once it has happened)
 let again = 0;
 // how far apart two colours are for the eye (WCAG): 1 is the same colour, 21 is black on white

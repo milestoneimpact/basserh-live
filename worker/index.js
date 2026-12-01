@@ -5,7 +5,7 @@ import { reduce, stationMedia } from '../web/engine/state.js';
 import { DUMMY, KEEP, failed, invite, locked, me, newPw, orgOf, platform, pwHash, pwOk, session, userFor } from './auth.js';
 import { readBrand } from './brand.js';
 import { dayMail, mailOn } from './report.js';
-import { copyEvent, vaultDrop, vaultSync, vaultRestore, vaultSummary, vaultAll, countUse, pressure, DAY_LIMIT, takeSessions, visits, BLANK, STATION_STARTER, FEATURES, ORGS, PUB, STARTER, audit, backup, exportOrg, hasFeat, kickOrg, listAll, orgExists, padd, readKey, site, sweep } from './data.js';
+import { copyEvent, hallsNow, vaultDrop, vaultSync, vaultRestore, vaultSummary, vaultAll, countUse, pressure, DAY_LIMIT, takeSessions, visits, BLANK, STATION_STARTER, FEATURES, ORGS, PUB, STARTER, audit, backup, exportOrg, hasFeat, kickOrg, listAll, orgExists, padd, readKey, site, sweep } from './data.js';
 import { mail, mailJoin } from './mail.js';
 import { b64u, clientData, newChallenge, unb64u, verify } from './passkey.js';
 import { orgOfEvent, tdb } from './tenant.js';
@@ -16,6 +16,14 @@ export { Tenant } from './tenant.js';
 let backupDay = '';
 // an organisation made by an automatic test: its owner has a test address (…@t.test, …@basserh.invalid) or its address is a smoke check's
 const isTestOrg = (o, emails) => /@(t\.test|basserh\.invalid)\b/.test(String(emails || '')) || /^smoke-/.test(o.slug || '');
+// a one time link that no longer opens: a page in the Basserh look that says what happened and shows the door (status 410 as before)
+async function joinGone(env, h) { const c = await env.DB.prepare('SELECT email, used_at, expires_at FROM login_codes WHERE code_hash = ?').bind(h).first().catch(() => null);
+  const o = c ? await env.DB.prepare("SELECT o.name, o.slug FROM users u JOIN members m ON m.user_id = u.id JOIN orgs o ON o.id = m.org_id WHERE u.email = ? AND o.plan != 'off' ORDER BY CASE m.role WHEN 'owner' THEN 0 ELSE 1 END LIMIT 1").bind(c.email).first().catch(() => null) : null;
+  const e = s => String(s ?? '').replace(/[&<>"]/g, x => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[x]), why = !c ? 'لم نجد هذا الرابط. ربما نُسخ ناقصاً من الرسالة.' : c.used_at ? 'هذا الرابط يفتح الاستوديو مرة واحدة، وقد استُعمل من قبل.' : 'انتهت مدة هذا الرابط، فهو يعمل 14 يوماً من إرساله.';
+  const door = o ? `<a class="btn gold" href="/${e(o.slug)}">الدخول إلى ${e(o.name)}</a><a class="btn" href="/login">صفحة الدخول</a>` : '<a class="btn gold" href="/login">صفحة الدخول</a>';
+  return new Response(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>بصيرة · رابط الدخول</title><link rel="icon" href="/brand/icon.png"><link rel="stylesheet" href="/app.css">
+<style>body{min-height:100vh;display:flex;flex-direction:column;background:var(--paper)}header{background:linear-gradient(120deg,var(--deep),var(--night));padding:16px 24px;border-bottom:2px solid var(--gold)}main{flex:1;display:grid;place-items:center;padding:28px 16px}.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:30px 26px;max-width:480px;width:100%;text-align:center;box-shadow:0 18px 50px rgba(14,17,20,.07)}.card img{height:96px}h1{font:900 24px Kufi;color:var(--deep);margin:12px 0 6px}p{margin:0 0 8px;color:#3d4447}p.m{color:var(--mute);font-size:14px}.door{display:flex;flex-direction:column;gap:10px;margin-top:20px}.door .btn{display:block;text-decoration:none;text-align:center;padding:12px 18px;white-space:normal}</style></head>
+<body><header><div class="wm">بصيرة<i></i><span>BASSERH</span></div></header><main><div class="card"><img src="/brand/mark.png" alt=""><h1>هذا الرابط لم يعد يفتح الدخول</h1><p>${why}</p><p class="m">ادخلوا بكلمة المرور أو بمفتاح المرور من صفحة الدخول. وإن لم تكن لديكم كلمة مرور فاطلبوا رابطاً جديداً من مالك حساب الجهة أو من فريق بصيرة.</p><div class="door">${door}</div></div></main></body></html>`, { status: 410, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } }); }
 async function dropOrg(env, o) { const keys = (await listAll(env, o.id + '/')).map(x => x.key); for (let i = 0; i < keys.length; i += 500) await env.MEDIA.delete(keys.slice(i, i + 500));
   { const em = (await env.DB.prepare('SELECT GROUP_CONCAT(u.email) AS e FROM members m JOIN users u ON u.id = m.user_id WHERE m.org_id = ?').bind(o.id).first() || {}).e; if (isTestOrg(o, em)) await vaultDrop(env, o.id); }   /* a test organisation leaves nothing in the vault; a real one keeps its files there thirty days */
   await tdb(env, o.id).wipe(); await env.DB.batch([env.DB.prepare('DELETE FROM members WHERE org_id = ?').bind(o.id), env.DB.prepare('DELETE FROM orgs WHERE id = ?').bind(o.id)]); await padd(env, 'org_deleted', `${o.name} /${o.slug} · ${keys.length} ملف`); ORGS.delete(o.id); return keys.length; }
@@ -85,12 +93,18 @@ const main = {
       if (p === '/api/admin/audit' && M === 'GET') return J({ audit: (await env.DB.prepare('SELECT action, detail, at FROM platform_audit ORDER BY id DESC LIMIT 200').all()).results });
       if (p === '/api/admin/restore' && M === 'POST') {   // an organisation's database as it was on a day of the copies; its files come back from the trash. The address is typed to confirm
         const b = await req.json().catch(() => ({})), o = await env.DB.prepare('SELECT * FROM orgs WHERE id = ?').bind(String(b.org || '')).first(); if (!o) return err('لا يوجد', 404); if (b.confirm !== o.slug) return err('اكتب عنوان الجهة للتأكيد');
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(String(b.day || ''))) return err('اختر يوماً'); const f = await env.MEDIA.get(`_backup/${b.day}/${o.id}.json`); if (!f) return err('لا نسخة لهذه الجهة في هذا اليوم', 404); const d = await f.json();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(String(b.day || ''))) return err('اختر يوماً'); const run = await hallsNow(env, o.id); if (run.length) return J({ error: `قاعة الجهة تعمل الآن (${run.map(r => r.name).join('، ')}). الاسترجاع ينتظر حتى تُطفأ شاشاتها.`, halls: run }, 409);   // never under a running hall
+        const f = await env.MEDIA.get(`_backup/${b.day}/${o.id}.json`); if (!f) return err('لا نسخة لهذه الجهة في هذا اليوم', 404); const d = await f.json();
         await env.MEDIA.put(`_backup/${now().slice(0, 10)}/${o.id}.before-restore-${Date.now()}.json`, JSON.stringify(await exportOrg(env, o.id, true)));   // the present is kept first, so a restore can itself be undone
         const T = tdb(env, o.id), st = ['sessions', 'questions', 'audit', 'links', 'media', 'event_versions', 'events'].map(t => ({ sql: `DELETE FROM ${t}`, params: [] }));
         for (const t of ['events', 'event_versions', 'media', 'links', 'audit', 'questions', 'sessions']) for (const r of d[t] || []) { if (t === 'links' && !r.token_hash) continue; const k = Object.keys(r); st.push({ sql: `INSERT INTO ${t} (${k.join(',')}) VALUES (${k.map(() => '?').join(',')})`, params: k.map(x => r[x]) }); }
         await T.batch(st); let back = 0; for (const x of d.files || []) { if (await env.MEDIA.head(x.key)) continue; const t = (await env.MEDIA.get('_trash/' + x.key)) || (env.VAULT ? await env.VAULT.get(x.key) : await env.MEDIA.get('_vault/' + x.key)); if (t) { await env.MEDIA.put(x.key, t.body, { httpMetadata: t.httpMetadata }); back++; } }   /* from the trash, else from the files' vault */
         await kickOrg(env, o.id); await padd(env, 'restored', `${o.name} /${o.slug} ← ${b.day} · ${(d.events || []).length} لقاء · ${back} ملف`); return J({ ok: true, events: (d.events || []).length, files: back }); }
+      if (p === '/api/admin/restore/preview' && M === 'GET') {   // what a restore would replace: the events of today against the copy's, and whether a hall runs now
+        const o = await env.DB.prepare('SELECT id FROM orgs WHERE id = ?').bind(url.searchParams.get('org') || '').first(), day = url.searchParams.get('day') || ''; if (!o) return err('لا يوجد', 404); if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return err('اختر يوماً');
+        const f = await env.MEDIA.get(`_backup/${day}/${o.id}.json`); if (!f) return err('لا نسخة لهذه الجهة في هذا اليوم', 404); const d = await f.json(), ev = l => l.filter(e => e.status !== 'archived').map(e => ({ name: e.name, updated_at: e.updated_at, published: !!e.published_version }));
+        const { results } = await tdb(env, o.id).prepare('SELECT name, status, updated_at, published_version FROM events ORDER BY updated_at DESC').all();
+        return J({ day, now: ev(results), copy: ev(d.events || []), files: (d.files || []).length, halls: await hallsNow(env, o.id) }); }
       if (p === '/api/admin/backup/days' && M === 'GET') { const org = url.searchParams.get('org'); return J({ days: [...new Set((await listAll(env, '_backup/')).filter(x => x.key.endsWith('/' + org + '.json')).map(x => x.key.split('/')[1]))].sort().reverse() }); }
       if (p === '/api/admin/backup' && M === 'GET') { const days = [...new Set((await listAll(env, '_backup/')).map(o => o.key.split('/')[1]))].sort(); return J({ days, last: days[days.length - 1] || null }); }
       if (p === '/api/admin/password' && M === 'POST') {   // a new password for a member of an organisation (the old one stops working)
@@ -158,7 +172,7 @@ const main = {
         await env.DB.batch([env.DB.prepare('UPDATE users SET pw = ? WHERE id = ?').bind(await pwHash(pw), w.user.id), env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash != ?').bind(w.user.id, await sha(cookies(req).sid))]); return J({ ok: true }); }   // the other devices are signed out
       if (p.startsWith('/join/')) {
         const h = await sha(p.slice(6)), c = await env.DB.prepare('SELECT email FROM login_codes WHERE code_hash = ? AND used_at IS NULL AND expires_at > ?').bind(h, now()).first();
-        if (!c) return new Response('الرابط منتهٍ أو مستعمل. اطلب رابطاً جديداً من مالك الحساب.', { status: 410, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+        if (!c) return joinGone(env, h);
         const u = await userFor(env, c.email), t = rid(32);
         await env.DB.batch([env.DB.prepare('UPDATE login_codes SET used_at = ? WHERE code_hash = ?').bind(now(), h),
           env.DB.prepare('INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?,?,?,?)').bind(await sha(t), u.id, new Date(Date.now() + KEEP * 864e5).toISOString(), now())]);
@@ -173,7 +187,7 @@ const main = {
         if ((await env.DB.prepare('SELECT COUNT(*) AS n FROM leads WHERE ip = ? AND created_at > ?').bind(ip, new Date(Date.now() - 36e5).toISOString()).first()).n >= 5) return err('وصلتنا طلباتكم. سنتواصل معكم قريباً.', 429);
         const L = { name, org: cut(b.org, 120), phone, email, kind: cut(b.kind, 40), date: cut(b.date, 20), message: cut(b.message, 2000) }; let mailed = 0;
         if (env.CONTACT_TO) mailed = await mail(env, { to: env.CONTACT_TO, replyTo: email || undefined, subject: `طلب جديد من ${name}${L.org ? ' · ' + L.org : ''}`,
-          text: `الاسم: ${name}\nالجهة: ${L.org}\nالجوال: ${phone}\nالبريد: ${email}\nنوع المناسبة: ${L.kind}\nالموعد المتوقع: ${L.date}\n\n${L.message}\n\nمن نموذج التواصل في ${url.origin}` });
+          text: `الاسم: ${name}\nالجهة: ${L.org}\nالجوال: ${phone}\nالبريد: ${email}\nنوع اللقاء: ${L.kind}\nالموعد المتوقع: ${L.date}\n\n${L.message}\n\nمن نموذج التواصل في ${url.origin}` });
         await env.DB.prepare('INSERT INTO leads (name, org, phone, email, kind, event_date, message, ip, created_at, mailed) VALUES (?,?,?,?,?,?,?,?,?,?)').bind(name, L.org, phone, email, L.kind, L.date, L.message, ip, now(), mailed).run(); return J({ ok: true }); }
       if (p === '/api/passkeys' && (M === 'GET' || M === 'DELETE')) { const w = await me(req, env); if (!w || !w.user) return err('ادخل أولاً', 401);
         if (M === 'DELETE') { const id = url.searchParams.get('id') || ''; await env.DB.prepare('DELETE FROM passkeys WHERE cred_id = ? AND user_id = ?').bind(id, w.user.id).run(); if (w.user.id === 'platform') await padd(env, 'passkey_removed', id.slice(0, 10)); return J({ ok: true }); }

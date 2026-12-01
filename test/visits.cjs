@@ -31,7 +31,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await visitor(s1, 3); await s1.s.touchscreen.tap(800, 400); await wait(80); await s1.s.touchscreen.tap(800, 400); await wait(800); await s1.s.touchscreen.tap(800, 400); await wait(80); await s1.s.touchscreen.tap(800, 400); await wait(500);
   await s1.s.click('#bQ'); await wait(300); await s1.s.click('#qX');
   const bd = await ctx.newPage(); bd.on('dialog', d => d.accept()); bd.on('pageerror', e => errs.push('board: ' + e.message)); await bd.goto(`${B}/run/stations.html?e=${ev}`); await bd.waitForSelector('.card');
-  await bd.click('.card[data-s="s1"] [data-h]'); await wait(2500);
+  await bd.evaluate(() => { window.__now = Date.now; Date.now = () => window.__now() + 65000; }); await bd.waitForSelector('.card[data-s="s1"] [data-h]:not([hidden])', { timeout: 8000 }); await bd.click('.card[data-s="s1"] [data-h]'); await bd.click('.qd .b.on'); await bd.evaluate(() => { Date.now = window.__now; }); await wait(2500);   /* the reset button shows only a minute after the last touch, and asks first */
   let v = await visits(); const st1 = v.stations.find(x => x.station === 's1'), f = v.files[0];
   ok(v.total === 1 && st1.n === 1 && st1.pages === 4, `one visit at the first station, four pages read (${v.total} visit, ${st1 && st1.pages} pages)`);
   ok(f && f.reach[4] === 1 && !f.reach[5] && Object.values(f.dwell).every(ms => ms > 300), 'by page: how far the visitor went, and how long on each page');

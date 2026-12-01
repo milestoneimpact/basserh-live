@@ -22,6 +22,9 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log(
   const st = await (await fetch(E + '/publish', { method: 'POST', headers: H, body: '{}' })).json(); const p1 = await fetch(E + '/publish', { method: 'POST', headers: H, body: '{}' }); ok(p1.ok, 'while the hall is not running a new version goes through at once'); await fetch(`${B}/api/run/${ev.id}/cmd`, { method: 'POST', headers: H, body: JSON.stringify({ type: 'live', on: true }) });
   const p2 = await fetch(E + '/publish', { method: 'POST', headers: H, body: '{}' }), j2 = await p2.json(); ok(st.version === 1 && p2.status === 409 && j2.pinned === 2, 'a running hall keeps its version: a new one is refused without a yes');
   const p3 = await (await fetch(E + '/publish', { method: 'POST', headers: H, body: '{"live":true}' })).json(); ok(p3.version === 3, 'with the yes, the new version goes to the hall');
+  const pv = await (await adm(`restore/preview?org=${org.org}&day=${bk.day}`)).json(); ok(pv.now.length >= 1 && pv.copy.length >= 1 && pv.halls.length === 1, 'the preview lists the events of today and of the copy, and the running hall');
+  const rr = await adm('restore', 'POST', { org: org.org, day: bk.day, confirm: org.slug }); ok(rr.status === 409, 'a restore is refused while the hall runs');
+  const jg = await fetch(B + org.join); ok(jg.status === 410 && /text\/html/.test(jg.headers.get('content-type')) && (await jg.text()).includes('/' + org.slug), 'a used sign-in link answers 410 with a page that shows the way in');
   const pk = await fetch(B + '/api/passkeys', { headers: { cookie: sid } }); ok(pk.ok && Array.isArray((await pk.json()).passkeys) && (await fetch(B + '/api/passkeys')).status === 401, 'a person lists their own passkeys; nobody else');
   await adm('org', 'DELETE', { id: org.org, confirm: org.slug });
   console.log(`restore: ${pass} ok, ${fail} fail`); process.exit(fail ? 1 : 0);

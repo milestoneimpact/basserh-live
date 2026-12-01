@@ -35,7 +35,8 @@ body{background:var(--bg,#F6F1E6);color:var(--ink,#14211E);font-family:var(--ft,
 #qrm .box{background:var(--bg);border-radius:28px;padding:38px 44px;text-align:center;max-width:min(620px,88vw);box-shadow:0 30px 90px rgba(0,0,0,.4)}#qrm h2{font:900 32px var(--ft);color:var(--accent);margin:0 0 6px}#qrm p{font:400 20px/1.7 Plex;margin:0 0 20px}
 #qrm canvas{width:300px;height:300px;border-radius:16px}#qrm button{margin-top:24px;height:64px;padding:0 44px;border-radius:18px;border:0;background:var(--accent);color:var(--bg);font:700 22px var(--ft);cursor:pointer}
 #id{position:absolute;inset:0;z-index:50;display:none;place-items:center;background:rgba(10,12,14,.82);color:#fff;text-align:center}#id.on{display:grid}#id b{display:block;font:900 120px Kufi;color:#E4CC97}#id span{font:600 40px Plex}
-#net{position:absolute;top:14px;left:14px;z-index:60;font:600 13px Plex;background:#4A1D16;color:#FFB4A4;border-radius:999px;padding:4px 12px;display:none}#net.on{display:block}
+/* offline: a discreet mark for the staff, the visitor keeps browsing; every touch is kept and sent when the network returns */
+#net{position:absolute;top:12px;left:12px;z-index:60;font:600 13px Plex;background:color-mix(in srgb,var(--ink,#14211E) 72%,transparent);color:var(--bg,#F6F1E6);border-radius:999px;padding:4px 12px 4px 10px;opacity:.6;display:none;align-items:center;gap:7px;pointer-events:none}#net.on{display:flex}#net:before{content:'';width:7px;height:7px;border-radius:50%;background:#E0A25C}
 #load{position:absolute;inset:0;display:grid;place-items:center;font:600 22px Plex;opacity:.6}
 #prep{position:fixed;inset:0;display:grid;place-items:center;text-align:center;background:#0E1114;color:#E9E2D0;font-family:Plex}#prep h1{font:900 40px Kufi;color:#E4CC97}#prep .bar{width:420px;height:6px;border-radius:3px;background:#2A3A3F;margin:20px auto}#prep .bar i{display:block;height:100%;width:0;background:#E4CC97;border-radius:3px}
 .film{position:absolute;inset:0;display:grid;place-items:center;background:#000}.film video{max-width:100%;max-height:100%}.fp{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);min-width:120px;height:120px;padding:0 34px;border-radius:60px;border:0;background:rgba(0,0,0,.55);color:#fff;font:700 24px var(--ft);display:none;align-items:center;justify-content:center;gap:12px;backdrop-filter:blur(4px)}.fp.on{display:flex}.fp svg{width:44px;height:44px}
@@ -73,7 +74,7 @@ body{background:var(--bg,#F6F1E6);color:var(--ink,#14211E);font-family:var(--ft,
 <div id="sp"><div class="sb"><div class="sh"><input id="sq" inputmode="none" autocomplete="off" spellcheck="false" placeholder="اكتب كلمة للبحث في الكتاب"><button id="sX">إغلاق</button></div><div id="sr"></div><div id="kb"></div></div></div>
 <div id="dark"><img id="dL" alt=""></div><div id="mnt"><div><b>هذه الشاشة قيد التجهيز</b><span>تعود بعد قليل. تفضلوا بزيارة المحطات الأخرى.</span></div></div>
 <div id="qrm"><div class="box"><h2 id="qT"></h2><p id="qP"></p><canvas id="qC"></canvas><br><button id="qX">إغلاق</button></div></div>
-<div id="id"><div><b id="iN"></b><span id="iP"></span></div></div><div id="msgb"></div><div id="net">لا اتصال · يعمل من نسخته المحفوظة</div>
+<div id="id"><div><b id="iN"></b><span id="iP"></span></div></div><div id="msgb"></div><div id="net">غير متصلة، تُحفظ اللمسات</div>
 <script src="../vendor/qrcode.js"></script>
 <script type="module">
 import { connect, $, paint, deviceId } from './run.js';
@@ -158,7 +159,7 @@ async function show(mk) { if (!mk || !D.media[mk]) { err = 'لا ملف لهذه
     $('#room').appendChild(h); b = Book(h, { dir: S.dir, zoom: S.zoom, links: S.links, turn: S.turn, onPage: setPage, onTouch: touch, onView: v => { view = v; if (sess && v.z > 1.05 && sess.zpg !== book?.page) { sess.zpg = book.page; sess.zooms[book.page] = (sess.zooms[book.page] || 0) + 1; } if (sess && v.z <= 1.05) sess.zpg = 0; report(); }, onLink }); await b.load(doc, 1); }
     requestAnimationFrame(() => h.classList.remove('out')); const old = host, ob = book; host = h; book = b; pdf = doc; cur = mk; err = ''; $('#load')?.remove();
     $('#ttl').textContent = D.media[mk].name || ''; $('#aT').textContent = D.media[mk].name || S.name; kind = m.kind; tools(); thumbs(); if (old) { old.classList.add('out'); setTimeout(() => { ob.destroy(); old.remove(); }, 700); }
-  } catch (x) { err = 'تعذّر فتح الملف'; console.log(x); }
+  } catch (x) { err = 'تعذّر فتح الملف، فهذه المحطة لا تعرض شيئاً الآن. أبلغوا المنظّم'; console.log(x); }
   loading = false; report(); if (want !== cur) show(want); }
 function onLink(l) { if (sess) sess[l.page ? 'li' : 'lo']++; if (!l.url) return; if (!S.links) return; showQr('رابط خارجي', 'امسح الرمز بكاميرا جوالك لتفتح الرابط عليه.', l.url); }
 function showQr(t, p, text) { $('#qT').textContent = t; $('#qP').textContent = p; qr($('#qC'), text, 600); $('#qrm').classList.add('on'); }

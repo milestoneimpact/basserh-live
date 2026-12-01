@@ -18,7 +18,7 @@ const ok = (c, m) => { console.log((c ? '✓ ' : '✗ ') + m); if (!c) process.e
   await p.waitForSelector('#tst'); if (!(await p.isChecked('#tst'))) await p.click('#tst'); await p.waitForFunction(() => document.querySelector('#rows [data-id]') || /لا جهات/.test(document.querySelector('#rows')?.textContent || '')); ok(true, 'the owner\'s page lists the organisations (' + (await p.$$('#rows [data-id]')).length + ')');
   // a member of an organisation
   const s = 'pk' + Date.now() % 1e6; await p.fill('#n', 'جهة مفتاح المرور'); await p.fill('#s', s); await p.fill('#e', s + '@t.test'); await p.click('.kd[data-k="ceremony"]'); await p.click('#mk'); await p.waitForSelector('#join'); const join = await p.textContent('#join');
-  await p.goto(B + '/api/logout'); await p.goto(join); await p.waitForSelector('#new'); await p.click('#pk'); await p.waitForFunction(() => /أُضيف مفتاح المرور/.test(document.querySelector('#toast').textContent)); ok(true, 'a member added a passkey in the studio');
+  await p.goto(B + '/api/logout'); await p.goto(join); await p.waitForSelector('#new'); await p.click('#acct'); await p.click('#pk'); await p.waitForFunction(() => /أُضيف مفتاح المرور/.test(document.querySelector('#toast').textContent)); ok(true, 'a member added a passkey in the studio');
   await p.goto(B + '/api/logout'); await p.waitForSelector('#pkIn');
   // two passkeys on this device now (the owner's and the member's): the authenticator answers with one; the server routes by it
   await p.click('#pkIn'); await p.waitForFunction(() => !['/', '/login'].includes(location.pathname), null, { timeout: 15000 }); const where = new URL(p.url()).pathname; ok(where === '/' + s || /^\/admin/.test(where), 'passkey sign in from the gate lands at ' + where);

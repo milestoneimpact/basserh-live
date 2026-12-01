@@ -21,13 +21,13 @@ const tidy = async () => { for (const o of MADE.splice(0)) await adm('DELETE', {
   await A.api(`/api/run/${A.ev}/pair`, { code: await s.textContent('#code'), station: 's1' }); await s.waitForURL(/\/run\/station/, { timeout: 15000 });
   const bd = await A.p.context().newPage(); bd.on('pageerror', e => errs.push('board: ' + e.message)); await bd.goto(`${B}/run/stations.html?e=${A.ev}`);
   await bd.waitForFunction(() => /البطارية/.test(document.querySelector('#alerts').textContent), null, { timeout: 20000 }).catch(() => {});
-  const t = await bd.textContent('#alerts'); ok(/الأولى: البطارية (12|١٢)٪ وليست على الشاحن/.test(t), 'a low battery off the charger is named on the board: ' + t);
+  const t = await bd.textContent('#alerts'); ok(/الأولى: البطارية (12|١٢)[٪%] وليست على الشاحن/.test(t), 'a low battery off the charger is named on the board: ' + t);
   ok(await bd.$('#alerts .al.low') !== null, 'with its own colour');
   const c2 = await b.newContext(); await c2.addInitScript(() => { navigator.getBattery = async () => ({ level: .9, charging: true }); navigator.storage.estimate = async () => ({ usage: 95, quota: 100 }); });
   const s2 = await c2.newPage(); await s2.goto(`${B}/${A.o.slug}/screen`); await s2.waitForFunction(() => /^\d{6}$/.test(document.querySelector('#code').textContent), null, { timeout: 15000 });
   await A.api(`/api/run/${A.ev}/pair`, { code: await s2.textContent('#code'), station: 's1' }); await s.close(); await s2.waitForURL(/\/run\/station/, { timeout: 15000 });
   await bd.waitForFunction(() => /مساحة الحفظ/.test(document.querySelector('#alerts').textContent), null, { timeout: 20000 }).catch(() => {});
-  ok(/مساحة الحفظ في المتصفح ممتلئة (95|٩٥)٪/.test(await bd.textContent('#alerts')), 'storage nearly full is named too: ' + await bd.textContent('#alerts'));
+  ok(/مساحة الحفظ في المتصفح ممتلئة (95|٩٥)[٪%]/.test(await bd.textContent('#alerts')), 'storage nearly full is named too: ' + await bd.textContent('#alerts'));
   // maintenance: the board puts a station under repair; the screen shows a calm page and counts no visits; the board ends it
   await bd.click('.card[data-s="s1"] [data-m]'); await s2.waitForFunction(() => document.querySelector('#mnt').classList.contains('on'), null, { timeout: 10000 }).catch(() => {});
   ok(await s2.evaluate(() => document.querySelector('#mnt').classList.contains('on') && /قيد التجهيز/.test(document.querySelector('#mnt').textContent)), 'under repair: the screen shows «قيد التجهيز»');

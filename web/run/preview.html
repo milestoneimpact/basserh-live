@@ -15,14 +15,19 @@ figure{margin:0}figcaption{font:600 13px Plex;color:var(--gold2);margin-bottom:6
 header{background:#fff;color:var(--deep);border-bottom:1px solid var(--line);box-shadow:0 2px 16px rgba(14,17,20,.05)}.wm{color:var(--deep)}.wm:before{background-image:url(../brand/mark.png)}.wm span{color:#8E6626}
 body{background:var(--paper);color:var(--ink)}header h1{color:var(--deep)}header span{color:var(--mute)}figcaption{color:#8E6626}figcaption small{color:var(--mute)}
 .fr{border:1px solid var(--line);box-shadow:0 10px 26px rgba(14,17,20,.12)}#con{border:1px solid var(--line);box-shadow:0 10px 26px rgba(14,17,20,.08)}.b{border:1px solid var(--line);background:linear-gradient(180deg,#fff,#FAF6EC);color:var(--deep)}.b:hover{border-color:var(--gold)}
+/* a rehearsal is calm: no screen of the hall is connected, and that is expected */
+.note{display:flex;gap:10px;align-items:center;margin:14px 22px 0;padding:10px 16px;border-radius:12px;background:#F1F0EC;border:1px solid var(--line);color:#3A4245;font:400 14px Plex}.note i{width:10px;height:10px;border-radius:50%;background:#9AA0A3;flex:none}.note b{font-weight:700}
+.when{margin:6px 2px 0;font:400 12.5px Plex;color:var(--mute);line-height:1.6}
+@media(max-width:600px){header{flex-wrap:wrap;padding:10px 14px}header span[style]{display:none}.b{min-height:44px;display:inline-flex;align-items:center}#wall{grid-template-columns:1fr;padding:12px 14px}#con{height:900px}.note{margin:12px 14px 0}}
 </style></head><body>
 <header><div class="wm" style="font-size:19px">بصيرة<i></i></div><h1>بروفة اللقاء</h1><span>تعمل على المسودة في غرفة مستقلة، ولا يراها أحد خارج الفريق</span><span style="flex:1"></span><a class="b" id="full" target="_blank">الشاشة الكبرى في نافذة كاملة</a></header>
+<p class="note" role="status"><i aria-hidden="true"></i><span><b>الشاشات الخارجية غير موصولة، وهذا طبيعي في البروفة.</b> الشاشات في هذه الصفحة تعمل على المسودة، ولوحة التشغيل تحرّكها كما تحرّك القاعة يوم اللقاء.</span></p>
 <div id="wall"><div class="col"><figure><figcaption><span>الشاشة الكبرى</span><small>عرضية 16:9</small></figcaption><div class="fr w"><iframe data-s="stage.html?"></iframe></div></figure>
-    <div id="con"><iframe data-s="console.html?"></iframe></div></div>
+    <div id="con"><iframe title="لوحة التشغيل" data-s="console.html?"></iframe></div></div>
   <div class="col"><figure><figcaption><span>شاشة طولية</span><small>9:16</small></figcaption><div class="fr t"><iframe data-s="stage.html?"></iframe></div></figure>
-    <figure><figcaption><span>جوال المتحدث</span><small>مقلّب الشرائح</small></figcaption><div class="fr t"><iframe data-s="clicker.html?"></iframe></div></figure></div>
-  <div class="col"><figure><figcaption><span>شاشة شعار ثابتة</span><small>لا تتبع الفقرات إلا في التدشين</small></figcaption><div class="fr w"><iframe data-s="stage.html?logo&"></iframe></div></figure>
-    <figure><figcaption><span>شاشة جانبية</span><small>الأسماء والعناوين</small></figcaption><div class="fr sq"><iframe data-s="stage.html?side&"></iframe></div></figure>
+    <figure><figcaption><span>جوال المتحدث</span><small>مقلّب الشرائح</small></figcaption><div class="fr t"><iframe title="جوال المتحدث" data-s="clicker.html?"></iframe></div><p class="when">تظهر فيه الشرائح حين تصل اللوحة إلى فقرة فيها عرض.</p></figure></div>
+  <div class="col"><figure><figcaption><span>شاشة شعار ثابتة</span><small>لا تتبع الفقرات إلا في التدشين</small></figcaption><div class="fr w"><iframe title="شاشة شعار ثابتة" data-s="stage.html?logo&"></iframe></div><p class="when" data-when="logo">تعرض شعار الجهة طوال اللقاء، وتتبع الفقرات في لحظة التدشين وحدها.</p></figure>
+    <figure><figcaption><span>شاشة جانبية</span><small>الأسماء والعناوين</small></figcaption><div class="fr sq"><iframe title="شاشة جانبية" data-s="stage.html?side&"></iframe></div><p class="when">تعرض الشعار، واسم المتحدث في فقرته. اضغطوا «التالي» في اللوحة لتروها تتغير.</p></figure>
     <figure><figcaption><span id="tl">جهاز ضيف الشرف</span><small>اضغط مطوّلاً عند الدعوة</small></figcaption><div id="tabs"></div></figure></div></div>
 <script type="module">
 const e = new URLSearchParams(location.search).get('e'), q = `e=${e}&draft&mute`;
@@ -30,5 +35,11 @@ const e = new URLSearchParams(location.search).get('e'), q = `e=${e}&draft&mute`
 let hands = 1; try { const c = await (await fetch(`/api/run/${e}/config?draft`)).json(); const L = (c.doc.cues || []).find(x => x.type === 'launch'); hands = Math.max(1, Math.min(6, Math.round(+(L && L.hands) || 1))); if (!L) document.querySelector('#tabs').closest('figure').style.display = 'none'; } catch {}
 if (hands > 1) document.querySelector('#tl').textContent = `أجهزة الضيوف (${hands})`;
 document.querySelector('#tabs').innerHTML = Array.from({ length: hands }, () => '<div class="fr sq"><iframe data-s="tablet.html?"></iframe></div>').join('');
-document.querySelectorAll('iframe').forEach(f => { f.src = f.dataset.s + q; }); document.querySelector('#full').href = `stage.html?e=${e}&draft`;
+document.querySelectorAll('iframe').forEach(f => { f.src = f.dataset.s + q; });
+// no logo yet: the logo screens are white, so they say where the logo comes from
+try { const c = await (await fetch(`/api/run/${e}/config?draft`)).json(), I = c.doc.identity && c.doc.identity.before; if (!(I && I.logo)) document.querySelector('[data-when="logo"]').textContent = 'فارغة حتى يُرفع شعار الجهة في تبويب «الهوية» في الاستوديو، ثم تعرضه طوال اللقاء.'; } catch {}
+// the console is the hall's own page: in the rehearsal its warnings about unconnected screens turn neutral grey, since none is expected here
+const CALM = '#lostBar{display:none!important}.pill.bad{background:#ECEAE4!important;color:#4A5154!important}#strip .s.lost{background:#5A5F62!important}.rd.n i{background:#9AA0A3!important}.rd small{color:#5A5F62!important}';
+const con = document.querySelector('#con iframe'), calm = () => { try { const d = con.contentDocument; if (d && d.head && !d.getElementById('rehCalm')) { const st = d.createElement('style'); st.id = 'rehCalm'; st.textContent = CALM; d.head.appendChild(st); } } catch {} };
+con.addEventListener('load', calm); calm(); document.querySelector('#full').href = `stage.html?e=${e}&draft`;
 </script></body></html>

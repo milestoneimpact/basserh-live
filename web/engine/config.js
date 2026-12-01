@@ -74,7 +74,7 @@ function stationProblems(ev) { const out = [], seen = new Set(), list = ev.stati
   for (const st of list) { const where = `«${st.name || st.id}»`;
     if (!ID.test(st.id || '')) out.push(`معرّف المحطة ${where} غير صالح`); if (seen.has(st.id)) out.push(`معرّف مكرر: ${st.id}`); seen.add(st.id);
     if (!st.name || !String(st.name).trim()) out.push('محطة بلا اسم');
-    if (!st.media) out.push(`${where}: ينقصها الملف`); else if (!(ev.media || {})[st.media]) out.push(`${where}: الملف غير موجود في مكتبة اللقاء`); else if (!STATION_KINDS.includes(ev.media[st.media].kind)) out.push(`${where}: ملف المحطة يكون PDF أو معرض صور أو فيديو`);
+    if (!st.media) out.push(`${where}: ينقصها الملف`); else if (!(ev.media || {})[st.media]) out.push(`${where}: الملف غير موجود في مكتبة اللقاء`); else if (!STATION_KINDS.includes(ev.media[st.media].kind)) out.push(`${where}: ملف المحطة يكون PDF أو ألبوم صور أو فيديو`);
     for (const x of st.schedule || []) { if (!HM.test(x.at || '')) out.push(`${where}: وقت في الجدولة غير صالح`); else if (!(ev.media || {})[x.media] || !STATION_KINDS.includes(ev.media[x.media].kind)) out.push(`${where}: ملف الساعة ${x.at} غير موجود`); }
     if (st.attract && (!(ev.media || {})[st.attract] || !ATTRACT_KINDS.includes(ev.media[st.attract].kind))) out.push(`${where}: صورة الانتظار أو فيلمه غير موجود`); }
   return out; }
