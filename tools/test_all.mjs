@@ -10,7 +10,9 @@ const run = (cmd, args, secs) => new Promise(res => { const p = spawn(cmd, args,
   const t = setTimeout(() => { out += `\n✗ stopped after ${secs} s`; p.kill('SIGKILL'); }, secs * 1000); p.on('close', code => { clearTimeout(t); res({ code, out }); }); });
 const rows = []; const t0 = Date.now();
 { const r = await run('node', ['--test', 'test/engine.test.mjs'], 120), pass = +(r.out.match(/# pass (\d+)/) || [])[1] || 0, fail = +(r.out.match(/# fail (\d+)/) || [])[1] || 0; rows.push({ name: 'engine', pass, fail: fail || (r.code ? 1 : 0), s: 0, bad: fail ? ['engine tests failed'] : [] }); writeFileSync('test/.logs/engine.log', r.out); }
-for (const n of names) { const a = Date.now(); process.stdout.write(`${n} … `); const r = await run('node', [`test/${n}.cjs`], LIMIT[n] || 450), lines = r.out.split('\n');
+// on a local server only: wrong passwords from one suite (the lock checks) must not close the owner's door for the next suites; set PERSIST when the server runs with --persist-to
+const LOCAL = /localhost|127\.0\.0\.1/.test(process.env.BASE || 'http://localhost'), unlock = () => run('npx', ['wrangler@4', 'd1', 'execute', 'basserh-live', '--local', ...(process.env.PERSIST ? ['--persist-to', process.env.PERSIST] : []), '--command', 'DELETE FROM login_fail'], 60);
+for (const n of names) { if (LOCAL) await unlock(); const a = Date.now(); process.stdout.write(`${n} … `); const r = await run('node', [`test/${n}.cjs`], LIMIT[n] || 450), lines = r.out.split('\n');
   const pass = lines.filter(l => l.startsWith('✓')).length, bad = lines.filter(l => l.startsWith('✗')); writeFileSync(`test/.logs/${n}.log`, r.out);
   const row = { name: n, pass, fail: bad.length || (r.code ? 1 : 0), s: Math.round((Date.now() - a) / 1000), bad }; rows.push(row); console.log(row.fail ? `✗ ${row.fail} (${pass} ✓, ${row.s} s)` : `✓ ${pass} (${row.s} s)`); }
 const failed = rows.filter(r => r.fail);
