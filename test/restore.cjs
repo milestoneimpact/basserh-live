@@ -24,8 +24,14 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log(
   const p3 = await (await fetch(E + '/publish', { method: 'POST', headers: H, body: '{"live":true}' })).json(); ok(p3.version === 3, 'with the yes, the new version goes to the hall');
   const pv = await (await adm(`restore/preview?org=${org.org}&day=${bk.day}`)).json(); ok(pv.now.length >= 1 && pv.copy.length >= 1 && pv.halls.length === 1, 'the preview lists the events of today and of the copy, and the running hall');
   const rr = await adm('restore', 'POST', { org: org.org, day: bk.day, confirm: org.slug }); ok(rr.status === 409, 'a restore is refused while the hall runs');
+  // the running hall is found even when it is the oldest of many published events, and the organisation is not deleted under it
+  for (let i = 0; i < 10; i++) { const n = await (await fetch(B + '/api/events', { method: 'POST', headers: H, body: JSON.stringify({ name: 'لقاء أحدث ' + i }) })).json(); await fetch(`${B}/api/events/${n.id}/publish`, { method: 'POST', headers: H, body: '{}' }); }
+  const pv2 = await (await adm(`restore/preview?org=${org.org}&day=${bk.day}`)).json(); ok(pv2.halls.length === 1 && pv2.halls[0].id === ev.id, 'the running hall is found behind ten newer published events');
+  const od = await (await adm('org-detail?id=' + org.org)).json(); ok(od.halls && od.halls.length === 1, 'the owner\'s page reads the running hall');
+  const dz = await adm('org', 'DELETE', { id: org.org, confirm: org.slug }), dj = await dz.json(); ok(dz.status === 409 && dj.halls.length === 1 && dj.error.includes(dj.halls[0].name), 'deleting the organisation is refused while its hall runs, naming the hall');
+  await fetch(`${B}/api/run/${ev.id}/cmd`, { method: 'POST', headers: H, body: JSON.stringify({ type: 'live', on: false }) });
   const jg = await fetch(B + org.join); ok(jg.status === 410 && /text\/html/.test(jg.headers.get('content-type')) && (await jg.text()).includes('/' + org.slug), 'a used sign-in link answers 410 with a page that shows the way in');
   const pk = await fetch(B + '/api/passkeys', { headers: { cookie: sid } }); ok(pk.ok && Array.isArray((await pk.json()).passkeys) && (await fetch(B + '/api/passkeys')).status === 401, 'a person lists their own passkeys; nobody else');
-  await adm('org', 'DELETE', { id: org.org, confirm: org.slug });
+  const dd = await adm('org', 'DELETE', { id: org.org, confirm: org.slug }); ok(dd.ok, 'once the hall is off, the organisation is deleted');
   console.log(`restore: ${pass} ok, ${fail} fail`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('✗', e.stack); console.log(`restore: ${pass} ok, ${fail + 1} fail`); process.exit(1); });

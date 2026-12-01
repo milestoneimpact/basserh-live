@@ -27,5 +27,5 @@ const adm = (method, body) => fetch(B + '/api/admin/org', { method, headers: { '
     const v = await p.evaluate(async ev => (await fetch(`/api/events/${ev}/visits`, { headers: { 'x-org-slug': location.pathname.slice(1) } })).json(), ev); ok(v.total === 1, 'the visit reached the report');
     const bd = await ctx.newPage(); await bd.goto(`${B}/run/stations.html?e=${ev}`); await bd.waitForFunction(() => /متصلة (١|1) من (١|1)/.test(document.querySelector('#cnt')?.textContent || ''), null, { timeout: 20000 }).catch(() => {}); ok(/متصلة (١|1) من (١|1)/.test(await bd.textContent('#cnt')), 'the board sees the screen');
   } catch (e) { ok(false, String(e && e.message || e).slice(0, 200)); }
-  finally { if (org && org.org) { const d = await adm('DELETE', { id: org.org, confirm: org.slug }); ok(d.status === 200, 'the throwaway organisation deleted'); } await b.close(); }
+  finally { await b.close(); if (org && org.org) { let d; for (let i = 0; i < 20; i++) { d = await adm('DELETE', { id: org.org, confirm: org.slug }); if (d.status !== 409) break; await new Promise(r => setTimeout(r, 500)); } ok(d.status === 200, 'the throwaway organisation deleted'); } }   // close the screens first: a hall with a screen still connected is never deleted
   console.log(failed ? `\nفشل ${failed} فحص. لا تنشروا على الموقع الحي.` : '\nكل الفحوص سليمة.'); })();

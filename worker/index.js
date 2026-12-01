@@ -32,7 +32,7 @@ const main = {
   async fetch(req, env, ctx) {
     // without a cron trigger the copy still happens: the first request of each day finds no copy for that day and makes it
     const day = now().slice(0, 10); if (ctx && backupDay !== day) { backupDay = day; ctx.waitUntil(env.MEDIA.head(`_backup/${day}/control.json`).then(h => h || backup(env)).catch(() => { backupDay = ''; })); }
-    const url = new URL(req.url), p = url.pathname, M = req.method;
+    const url = new URL(req.url), M = req.method; let p = url.pathname;   // let: /<slug>/go/ is read as /go/
     try {
       // ----- the platform owner signs in with the password once, then with a passkey; five wrong passwords lock the address for 15 minutes
       if (p === '/api/admin/login' && M === 'POST') { const ip = req.headers.get('CF-Connecting-IP') || 'local', f = await env.DB.prepare('SELECT n, until FROM login_fail WHERE ip = ?').bind(ip).first();
@@ -72,6 +72,7 @@ const main = {
       if (p === '/api/admin/export' && M === 'GET') { const d = await exportOrg(env, url.searchParams.get('org')); if (!d) return err('لا يوجد', 404); return new Response(JSON.stringify(d, null, 1), { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': `attachment; filename="${d.org.slug}-${now().slice(0, 10)}.json"` } }); }
       if (p === '/api/admin/org' && M === 'DELETE') {   // gone for good: its files, its database, its place among the organisations. The address must be typed to confirm
         const b = await req.json(), o = await env.DB.prepare('SELECT * FROM orgs WHERE id = ?').bind(b.id).first(); if (!o) return err('لا يوجد', 404); if (b.confirm !== o.slug) return err('اكتب عنوان الجهة للتأكيد');
+        const run = await hallsNow(env, o.id); if (run.length) return J({ error: `قاعة الجهة تعمل الآن (${run.map(r => r.name).join('، ')}). لا تُحذف الجهة حتى تُطفأ شاشاتها.`, halls: run }, 409);   // never under a running hall
         return J({ ok: true, files: await dropOrg(env, o) }); }
       // the organisations made by automatic tests (their owner's address is a test address): all deleted at once, with a typed yes
       if (p === '/api/admin/purge-tests' && M === 'POST') { const b = await req.json().catch(() => ({})); if (b.confirm !== 'حذف جهات الاختبار') return err('اكتب العبارة للتأكيد');
@@ -131,7 +132,7 @@ const main = {
         const { results: members } = await env.DB.prepare('SELECT u.email, m.role FROM members m JOIN users u ON u.id = m.user_id WHERE m.org_id = ? ORDER BY m.role').bind(id).all();
         const { results: events } = await tdb(env, id).prepare("SELECT id, name, status, published_version, updated_at, json_extract(draft, '$.mode') AS mode, json_array_length(draft, '$.stations') AS stations FROM events WHERE status != 'archived' ORDER BY updated_at DESC LIMIT 30").all();
         const live = await Promise.all(events.slice(0, 12).map(e => e.published_version ? env.ROOM.get(env.ROOM.idFromName(e.id + ':live')).fetch(new Request('https://room/peers')).then(r => r.json()).catch(() => null) : null));
-        return J({ members, events: events.map((e, i) => ({ ...e, room: live[i] || null })) }); }
+        return J({ members, events: events.map((e, i) => ({ ...e, room: live[i] || null })), halls: await hallsNow(env, id) }); }   // halls: every running one, the list above shows only the recent
       if (p === '/api/admin/month' && M === 'GET') { const m = /^\d{4}-\d{2}$/.test(url.searchParams.get('m') || '') ? url.searchParams.get('m') : now().slice(0, 7);   /* the platform owner's month: each organisation's events, visitors and opinion in that month */
         const { results: orgs } = await env.DB.prepare('SELECT o.id, o.name, o.slug, o.kind, o.plan, o.created_at, (SELECT GROUP_CONCAT(u.email) FROM members mm JOIN users u ON u.id = mm.user_id WHERE mm.org_id = o.id) AS em FROM orgs o ORDER BY o.created_at').all(), out = [];
         for (const o of orgs) { if (isTestOrg(o, o.em) && url.searchParams.get('tests') !== '1') continue; const T = tdb(env, o.id); let ev = { n: 0, st: 0 }, vs = { n: 0, ph: 0 }, fb = { yes: 0, n: 0 }, b = 0;
@@ -228,11 +229,13 @@ const main = {
       { const pm = p.match(/^\/api\/pair\/(\d{6})$/); if (pm && M === 'GET') { const r = await env.DB.prepare('SELECT secret_hash, go, created_at FROM pairs WHERE code = ?').bind(pm[1]).first();
         if (!r || r.secret_hash !== await sha(url.searchParams.get('s') || '') || r.created_at < new Date(Date.now() - 6e5).toISOString()) return J({ gone: true }); if (!r.go) return J({ wait: true });
         await env.DB.prepare('DELETE FROM pairs WHERE code = ?').bind(pm[1]).run(); return J({ go: r.go }); } }
+      // /<slug>/go/<token>: the same link with the organisation's address in front (the console's QR); the slug must be the token's own organisation
+      { const gm = p.match(/^\/([a-z0-9][a-z0-9-]{1,39})\/go\/([a-z0-9]{12}\.[a-z0-9]+)$/); if (gm) { const o = await env.DB.prepare('SELECT id FROM orgs WHERE slug = ?').bind(gm[1]).first(); if (!o || o.id !== 'o_' + gm[2].slice(0, 12)) return new Response('هذا الرابط أُلغي. اطلب رابطاً جديداً من منظّم اللقاء.', { status: 410, headers: { 'Content-Type': 'text/plain; charset=utf-8' } }); p = '/go/' + gm[2]; } }
       if (p.startsWith('/go/')) {
         const tok = p.slice(4), l = /^[a-z0-9]{12}\.[a-z0-9]+$/.test(tok) && await orgExists(env, 'o_' + tok.slice(0, 12)) ? await tdb(env, 'o_' + tok.slice(0, 12)).prepare('SELECT event_id, role FROM links WHERE token_hash = ? AND revoked_at IS NULL').bind(await sha(tok)).first() : null;
         if (l) ctx.waitUntil(tdb(env, 'o_' + tok.slice(0, 12)).prepare('UPDATE links SET opened_at = ? WHERE token_hash = ?').bind(now(), await sha(tok)).run().catch(() => {}));   // the studio shows which links have reached their devices
         if (!l) return new Response('هذا الرابط أُلغي. اطلب رابطاً جديداً من منظّم اللقاء.', { status: 410, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
-        return new Response(null, { status: 302, headers: { Location: `/run/${['side', 'logo'].includes(l.role) ? 'stage' : l.role === 'hall' ? 'station' : l.role}.html?e=${l.event_id}${['side', 'logo'].includes(l.role) ? '&' + l.role : ''}`, 'Set-Cookie': setCookie('lk_' + l.event_id, tok, 30) } });
+        return new Response(null, { status: 302, headers: { Location: `/run/${['side', 'logo'].includes(l.role) ? 'stage' : l.role === 'hall' ? 'station' : l.role}.html?e=${l.event_id}${['side', 'logo'].includes(l.role) ? '&' + l.role : ''}${url.searchParams.has('draft') && ['clicker', 'script'].includes(l.role) ? '&draft' : ''}`, 'Set-Cookie': setCookie('lk_' + l.event_id, tok, 30) } });
       }
       // ----- a visitor's phone, from a station's QR code: that station's file only, by a key only the station's screen was given; on the event's day (or in its rehearsal)
       if (p.startsWith('/api/read/')) { const mm = p.match(/^\/api\/read\/(e_[a-z0-9]{20})\/([A-Za-z0-9][A-Za-z0-9_-]{0,39})\/([ld])\/([0-9a-f]{24})(?:\/(file|logo|session|feedback))?$/); if (!mm || (M !== 'GET' && !(M === 'POST' && (mm[5] === 'session' || mm[5] === 'feedback')))) return err('لا يوجد', 404);
@@ -280,7 +283,9 @@ const main = {
           return new Response(o.body, { headers: { ...h, 'Content-Length': String(o.size) } });
         }
         // rehearsal (the draft, members only) runs in its own room beside the published event
-        const rehearse = url.searchParams.has('draft') && mem, ver = rehearse ? 0 : ev.published_version;
+        // a rehearsal is asked by ?draft: a member, or a phone of the team (clicker, script) joined from the rehearsal's own QR; anyone else asking it is refused, never sent to the live room
+        const rehearse = url.searchParams.has('draft') && (!!mem || ['clicker', 'script'].includes(role)), ver = rehearse ? 0 : ev.published_version;
+        if (url.searchParams.has('draft') && !rehearse) return err('هذا الرابط للبروفة، وهو لأعضاء الجهة', 403);
         if (!rehearse && !ver) return err('اللقاء لم يُعتمد بعد', 409);
         // the hall's screens open on the activation day only; building and rehearsing need no activation
         // no activation day: the hall's links work whenever the organisation is switched on (rehearsals, training, the day itself)
@@ -317,7 +322,7 @@ const main = {
           const { results } = await T.prepare("SELECT token_hash AS id, label, created_at, opened_at FROM links WHERE event_id = ? AND role = 'station' AND revoked_at IS NULL ORDER BY created_at DESC").bind(evId).all();
           return J({ pairs: results.map(l => ({ id: l.id.slice(0, 16), station: l.label, name: l.label === '_spare' ? 'الشاشة الاحتياطية' : (stationOf(doc, l.label) || {}).name || '', at: l.created_at, opened: l.opened_at })) }); }
         if (seg[4] === 'config' && isStations(doc)) { const keys = {}; for (const st of doc.stations || []) if (stationCfg(st).qr && (role === 'console' || role === 'hall' || (role === 'station' && (st.id === label || label === '_spare')))) keys[st.id] = await readKey(env, evId, st.id, rehearse); return J({ doc: { ...doc, id: evId }, role, label, version: ver, base: `/m/${ev.org_id}/${ev.id}/`, read: keys, slug: role === 'console' ? ((await env.DB.prepare('SELECT slug FROM orgs WHERE id = ?').bind(ev.org_id).first()) || {}).slug : undefined }); }
-        if (seg[4] === 'config') return J({ doc: ['console', 'script'].includes(role) ? { ...doc, id: evId } : { ...doc, id: evId, cues: doc.cues.map(c => ({ ...c, moderator: [] })) }, role, label, version: ver, base: `/m/${ev.org_id}/${ev.id}/` });   // label: the name the organisation gave this screen's link
+        if (seg[4] === 'config') return J({ doc: ['console', 'script'].includes(role) ? { ...doc, id: evId } : { ...doc, id: evId, cues: doc.cues.map(c => ({ ...c, moderator: [] })) }, role, label, version: ver, base: `/m/${ev.org_id}/${ev.id}/`, slug: role === 'console' ? ((await env.DB.prepare('SELECT slug FROM orgs WHERE id = ?').bind(ev.org_id).first()) || {}).slug : undefined });   // label: the name the organisation gave this screen's link
         if (seg[4] === 'ws' || seg[4] === 'state' || seg[4] === 'cmd') {
           const room = env.ROOM.get(env.ROOM.idFromName(evId + (rehearse ? ':draft' : ':live'))), h = new Headers(req.headers);
           h.set('x-role', role); h.set('x-ver', String(ver)); // the room needs the rules only, not the texts
