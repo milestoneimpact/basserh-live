@@ -35,7 +35,7 @@ const NAMES = [['شركة الأفق', '#0B3D91', 'ملتقى الأفق الس�
   ok(!(await dark(orgs[0].stage)) && await dark(orgs[1].stage) && await dark(orgs[2].stage), 'one operator turns his screens on: his hall lights, the other two stay black');
   await orgs[1].con.click('#liveOn'); await orgs[2].con.click('#liveOn'); await orgs[1].stage.waitForSelector('#title.on'); await orgs[2].stage.waitForSelector('#title.on');
   // the three run at once, each at its own pace
-  await Promise.all([orgs[0].con.click('#next'), (async () => { await orgs[1].con.click('#next'); await orgs[1].con.waitForFunction(() => /2 من 3/.test(document.querySelector('#nN').textContent)); await orgs[1].con.click('#next'); })()]);
+  await Promise.all([orgs[0].con.click('#next'), (async () => { await orgs[1].con.click('#next'); await orgs[1].con.waitForFunction(() => /2 من 3/.test(document.querySelector('#nN').textContent)); await orgs[1].con.waitForTimeout(700); /* a second press within 600 ms is taken as a double press */ await orgs[1].con.click('#next'); })()]);
   await orgs[0].stage.waitForFunction(n => document.querySelector('#title .big').textContent === n, 'فقرة ' + orgs[0].name); await orgs[1].stage.waitForFunction(n => document.querySelector('#title .big').textContent === n, 'ختام ' + orgs[1].name); await orgs[2].stage.waitForTimeout(700);
   const seen = async o => o.stage.evaluate(() => ({ text: document.querySelector('#title .big').textContent, accent: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(), all: document.body.innerText }));
   const S = await Promise.all(orgs.map(seen));
